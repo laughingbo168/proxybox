@@ -1,0 +1,9 @@
+# Build artifacts
+/bin/
+*.exe
+
+# OS
+.DS_Store
+
+# IDE
+.idea/

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.example.proxybox</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/proxybox</string>
+    <string>-listen</string>
+    <string>0.0.0.0:8888</string>
+    <string>-udp-port-range</string>
+    <string>20000:21000</string>
+  </array>
+
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PROXY_USER</key>
+    <string>myuser</string>
+    <key>PROXY_PASS</key>
+    <string>mypass</string>
+  </dict>
+
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+</dict>
+</plist>
