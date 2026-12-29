@@ -149,8 +149,9 @@ func (r *udpRelay) handlePacket(pkt []byte, src *net.UDPAddr) {
 }
 
 // getSession 返回目标地址对应的会话，不存在则创建并启动读取 goroutine。
+// 会话按「目标地址 + 客户端源地址」区分，避免不同源端口互相覆盖。
 func (r *udpRelay) getSession(raddr *net.UDPAddr, clientAddr *net.UDPAddr) *udpSession {
-	key := raddr.String()
+	key := raddr.String() + "|" + clientAddr.String()
 
 	r.mu.Lock()
 	if r.closed {
@@ -158,7 +159,6 @@ func (r *udpRelay) getSession(raddr *net.UDPAddr, clientAddr *net.UDPAddr) *udpS
 		return nil
 	}
 	if sess, ok := r.sessions[key]; ok {
-		sess.clientAddr = clientAddr
 		r.mu.Unlock()
 		return sess
 	}
@@ -180,7 +180,6 @@ func (r *udpRelay) getSession(raddr *net.UDPAddr, clientAddr *net.UDPAddr) *udpS
 	if existing, ok := r.sessions[key]; ok {
 		r.mu.Unlock()
 		target.Close()
-		existing.clientAddr = clientAddr
 		return existing
 	}
 	r.sessions[key] = sess

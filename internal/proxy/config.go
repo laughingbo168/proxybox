@@ -8,6 +8,9 @@ import (
 	"time"
 )
 
+// Version 是 proxybox 的版本号。
+const Version = "1.0.0"
+
 // Config 是代理服务器的运行配置。
 type Config struct {
 	Listen      string        // 监听地址，如 "0.0.0.0:8888"
@@ -16,6 +19,11 @@ type Config struct {
 	DialTimeout time.Duration // 连接目标地址的超时时间
 	UDPPortMin  uint16        // UDP 中继端口范围下限，0 表示随机分配
 	UDPPortMax  uint16        // UDP 中继端口范围上限
+
+	SSListen   string // Shadowsocks 监听地址，为空则不启用
+	SSPassword string // Shadowsocks 密码
+	Quiet      bool   // 静默模式：不记录含目标地址的访问日志
+	MaxConns   int    // 最大并发连接数，0 表示不限制
 }
 
 // LoadConfig 从命令行参数与环境变量加载配置。
@@ -28,7 +36,17 @@ func LoadConfig() *Config {
 	flag.StringVar(&cfg.Pass, "pass", os.Getenv("PROXY_PASS"), "认证密码（可改用环境变量 PROXY_PASS）")
 	flag.DurationVar(&cfg.DialTimeout, "dial-timeout", 10*time.Second, "连接目标地址的超时时间")
 	flag.StringVar(&udpRange, "udp-port-range", "", "UDP 中继端口范围，如 20000:21000（留空则随机分配）")
+	flag.StringVar(&cfg.SSListen, "ss-listen", "", "Shadowsocks 监听地址，如 0.0.0.0:8443（留空则不启用）")
+	flag.StringVar(&cfg.SSPassword, "ss-password", os.Getenv("PROXY_PASS"), "Shadowsocks 密码（可改用环境变量 PROXY_PASS）")
+	flag.BoolVar(&cfg.Quiet, "quiet", false, "静默模式：不记录含目标地址的访问日志")
+	flag.IntVar(&cfg.MaxConns, "max-conns", 0, "最大并发连接数，0 表示不限制")
+	showVersion := flag.Bool("version", false, "显示版本号并退出")
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Println("proxybox " + Version)
+		os.Exit(0)
+	}
 
 	if udpRange != "" {
 		min, max, err := parsePortRange(udpRange)

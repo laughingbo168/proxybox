@@ -36,22 +36,14 @@ func startUDPEcho(t *testing.T) (*net.UDPAddr, func()) {
 // startProxy 启动一个监听随机端口的代理服务器，返回其 TCP 地址与关闭函数。
 func startProxy(t *testing.T) (*net.TCPAddr, func()) {
 	t.Helper()
-	srv := NewServer(&Config{Listen: "127.0.0.1:0", DialTimeout: 5 * time.Second})
+	srv, err := NewServer(&Config{Listen: "127.0.0.1:0", DialTimeout: 5 * time.Second})
+	if err != nil {
+		t.Fatalf("启动代理失败: %v", err)
+	}
 	errCh := make(chan error, 1)
-	go func() { errCh <- srv.ListenAndServe() }()
+	go func() { errCh <- srv.Serve() }()
 
-	var ln net.Listener
-	for i := 0; i < 200; i++ {
-		if srv.listener != nil {
-			ln = srv.listener
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	if ln == nil {
-		t.Fatal("代理监听未建立")
-	}
-	return ln.Addr().(*net.TCPAddr), func() {
+	return srv.Addr().(*net.TCPAddr), func() {
 		srv.Shutdown()
 		select {
 		case <-errCh:

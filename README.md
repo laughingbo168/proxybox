@@ -19,6 +19,7 @@ A lightweight **hybrid proxy** tool: one port serves both **HTTP CONNECT** and *
 | HTTP CONNECT | Tunnel + Basic auth |
 | Auth | SOCKS5 username/password / HTTP Basic, constant-time comparison |
 | Cross-platform | linux / darwin / windows × amd64 / arm64 |
+| Shadowsocks | aes-256-gcm AEAD (SIP004), encrypted B↔A link |
 
 ## Architecture
 
@@ -268,6 +269,35 @@ Both printing `200` means the deployment is working.
 | `-user` / `-pass` | from `PROXY_USER` / `PROXY_PASS` | Auth; enabled only when both are non-empty |
 | `-dial-timeout` | `10s` | Dial timeout to the target |
 | `-udp-port-range` | empty (random) | UDP relay port range, e.g. `20000:21000` |
+| `-ss-listen` | empty (disabled) | Shadowsocks listen address, e.g. `0.0.0.0:8443` |
+| `-ss-password` | from `PROXY_PASS` | Shadowsocks password |
+| `-quiet` | `false` | Don't log target addresses |
+| `-max-conns` | `0` (unlimited) | Max concurrent connections |
+| `-version` | — | Print version and exit |
+
+## Shadowsocks (Encrypted Link)
+
+When machine B sits on an untrusted network (public Wi-Fi, etc.), use Shadowsocks to encrypt the B↔A link. proxybox has a built-in ss server (aes-256-gcm, SIP004 AEAD) on a separate port:
+
+```bash
+# A side: also start Shadowsocks on a separate port
+./proxybox -listen 0.0.0.0:8888 -ss-listen 0.0.0.0:8443 -ss-password mysecret
+```
+
+On machine B, add an ss node in FlClash:
+
+```yaml
+proxies:
+  - name: "A-ss"
+    type: ss
+    server: A_IP
+    port: 8443
+    cipher: aes-256-gcm
+    password: "mysecret"
+    udp: true            # required for TUN mode
+```
+
+Everything else (TUN mode, rules) works exactly like a socks5 node.
 
 ## B Side: Access Methods (choose one of four)
 
@@ -366,3 +396,4 @@ codex() {
 - **HTTP**: CONNECT tunnel + Basic auth
 - **UDP**: sockets are reused per target address and reclaimed after 60s idle; only UDP datagrams from the same source as the TCP control connection are accepted
 - **Auth**: prefer environment variables over the command line to avoid passwords appearing in the process list
+- **DNS**: in system-proxy / env-var mode, DNS is resolved locally on B (visible to the local DNS server). In TUN mode or with a `udp: true` node, DNS goes through the relay and is resolved by A

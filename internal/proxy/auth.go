@@ -4,7 +4,11 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"strings"
+	"time"
 )
+
+// authFailDelay 是认证失败后的延迟，用于减缓暴力破解。
+const authFailDelay = 500 * time.Millisecond
 
 // authorizeBasic 校验 HTTP Basic 认证（Proxy-Authorization 头）。
 func (c *Config) authorizeBasic(proxyAuth string) bool {

@@ -13,25 +13,34 @@ import (
 type Server struct {
 	cfg      *Config
 	listener net.Listener
+	sem      chan struct{} // 并发连接数信号量，nil 表示不限制
 }
 
-// NewServer 根据配置创建代理服务器。
-func NewServer(cfg *Config) *Server {
-	return &Server{cfg: cfg}
-}
-
-// ListenAndServe 启动监听，阻塞直到服务关闭。
-func (s *Server) ListenAndServe() error {
-	ln, err := net.Listen("tcp", s.cfg.Listen)
+// NewServer 根据配置创建代理服务器，并立即建立监听。
+func NewServer(cfg *Config) (*Server, error) {
+	ln, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	s.listener = ln
+	s := &Server{cfg: cfg, listener: ln}
+	if cfg.MaxConns > 0 {
+		s.sem = make(chan struct{}, cfg.MaxConns)
+	}
+	return s, nil
+}
+
+// Addr 返回监听地址。
+func (s *Server) Addr() net.Addr {
+	return s.listener.Addr()
+}
+
+// Serve 启动 accept 循环，阻塞直到服务关闭。
+func (s *Server) Serve() error {
 	log.Printf("混合代理启动，监听 %s（HTTP CONNECT + SOCKS5，认证：%v）",
 		s.cfg.Listen, s.cfg.AuthEnabled())
 
 	for {
-		conn, err := ln.Accept()
+		conn, err := s.listener.Accept()
 		if err != nil {
 			if errors.Is(err, net.ErrClosed) {
 				return nil
@@ -39,7 +48,34 @@ func (s *Server) ListenAndServe() error {
 			log.Printf("接受连接失败: %v", err)
 			continue
 		}
-		go s.handleConn(conn)
+		if !s.acquire() {
+			conn.Close()
+			continue
+		}
+		go func() {
+			defer s.release()
+			s.handleConn(conn)
+		}()
+	}
+}
+
+// acquire 尝试占用一个并发连接名额，满则返回 false。
+func (s *Server) acquire() bool {
+	if s.sem == nil {
+		return true
+	}
+	select {
+	case s.sem <- struct{}{}:
+		return true
+	default:
+		return false
+	}
+}
+
+// release 释放一个并发连接名额。
+func (s *Server) release() {
+	if s.sem != nil {
+		<-s.sem
 	}
 }
 

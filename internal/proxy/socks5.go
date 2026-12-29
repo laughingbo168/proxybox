@@ -133,6 +133,7 @@ func (s *Server) socks5AuthUserPass(conn net.Conn, br *bufio.Reader) error {
 		conn.Write([]byte{0x01, 0x00})
 		return nil
 	}
+	time.Sleep(authFailDelay)
 	conn.Write([]byte{0x01, 0x01})
 	return fmt.Errorf("SOCKS5 认证失败")
 }
@@ -143,7 +144,9 @@ func (s *Server) socks5Connect(conn net.Conn, br *bufio.Reader, host string, por
 
 	target, err := net.DialTimeout("tcp", dst, s.cfg.DialTimeout)
 	if err != nil {
-		log.Printf("SOCKS5 连接目标失败 %s <- %s: %v", dst, conn.RemoteAddr(), err)
+		if !s.cfg.Quiet {
+			log.Printf("SOCKS5 连接目标失败 %s <- %s: %v", dst, conn.RemoteAddr(), err)
+		}
 		s.socks5Reply(conn, socks5RepHostUnreachable, nil, 0)
 		return
 	}
@@ -155,8 +158,10 @@ func (s *Server) socks5Connect(conn net.Conn, br *bufio.Reader, host string, por
 
 	start := time.Now()
 	sent, recv := relay(conn, br, target)
-	log.Printf("SOCKS5 隧道关闭 %s -> %s 上行 %d B 下行 %d B 耗时 %s",
-		conn.RemoteAddr(), dst, sent, recv, time.Since(start).Round(time.Millisecond))
+	if !s.cfg.Quiet {
+		log.Printf("SOCKS5 隧道关闭 %s -> %s 上行 %d B 下行 %d B 耗时 %s",
+			conn.RemoteAddr(), dst, sent, recv, time.Since(start).Round(time.Millisecond))
+	}
 }
 
 // socks5Reply 向客户端写 SOCKS5 应答。

@@ -19,6 +19,7 @@
 | HTTP CONNECT | 隧道 + Basic 认证 |
 | 认证 | SOCKS5 用户名密码 / HTTP Basic，恒定时间比较 |
 | 跨平台 | linux / darwin / windows × amd64 / arm64 |
+| Shadowsocks | aes-256-gcm AEAD（SIP004），加密 B↔A 链路 |
 
 ## 架构
 
@@ -268,6 +269,35 @@ curl -sS -x http://myuser:mypass@A的IP:8888 https://example.com -o /dev/null -w
 | `-user` / `-pass` | 取自 `PROXY_USER` / `PROXY_PASS` | 认证，两者都非空才启用 |
 | `-dial-timeout` | `10s` | 连接目标超时 |
 | `-udp-port-range` | 空（随机） | UDP 中继端口范围，如 `20000:21000` |
+| `-ss-listen` | 空（不启用） | Shadowsocks 监听地址，如 `0.0.0.0:8443` |
+| `-ss-password` | 取自 `PROXY_PASS` | Shadowsocks 密码 |
+| `-quiet` | `false` | 静默模式：不记录目标地址 |
+| `-max-conns` | `0`（不限制） | 最大并发连接数 |
+| `-version` | — | 显示版本号并退出 |
+
+## Shadowsocks（加密链路）
+
+当 B 端处于不可信网络（公共 Wi-Fi 等）时，建议用 Shadowsocks 加密 B↔A 之间的链路。proxybox 内置 ss 服务器（aes-256-gcm，SIP004 AEAD），在独立端口监听：
+
+```bash
+# A 端：额外启动 Shadowsocks（独立端口）
+./proxybox -listen 0.0.0.0:8888 -ss-listen 0.0.0.0:8443 -ss-password mysecret
+```
+
+B 端在 FlClash 中添加 ss 节点：
+
+```yaml
+proxies:
+  - name: "A-ss"
+    type: ss
+    server: A的IP
+    port: 8443
+    cipher: aes-256-gcm
+    password: "mysecret"
+    udp: true            # TUN 模式需要
+```
+
+其余（TUN 模式、分流规则）与 socks5 节点完全一致。
 
 ## B 端：接入方式（四选一）
 
@@ -366,3 +396,4 @@ codex() {
 - **HTTP**：CONNECT 隧道 + Basic 认证
 - **UDP**：按目标地址复用 socket，60s 空闲自动回收；仅接受与 TCP 控制连接同源的 UDP 数据报
 - **认证**：密码建议走环境变量而非命令行，避免出现在进程列表中
+- **DNS**：系统代理/环境变量模式下，DNS 由 B 本地解析（对本地 DNS 可见）；TUN 模式或 `udp: true` 节点下，DNS 走中继由 A 解析
